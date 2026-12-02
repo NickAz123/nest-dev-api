@@ -22,6 +22,9 @@ import { UpdateUserDto } from "./dto/update-user.dto";
 import { PublicUser, User, UserWithSettings } from "./entities/user.entity";
 import { UsersService } from "./users.service";
 
+import { UseGuards } from "@nestjs/common";
+import { NonProductionGuard } from "../common/guards/non-production.guard";
+
 /** Port of `routes/users.js`. Paths, verbs and status codes are unchanged. */
 @Controller("users")
 export class UsersController {
@@ -59,6 +62,7 @@ export class UsersController {
     }
 
     @Patch(":id/update-password")
+    @UseGuards(NonProductionGuard)
     @HttpCode(HttpStatus.NO_CONTENT)
     updatePassword(
         @Param("id", parseIdPipe("USER_NOT_FOUND")) id: number,

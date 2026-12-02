@@ -22,4 +22,6 @@ export const envValidationSchema = Joi.object({
     REDIS_URL: Joi.string().uri().default("redis://localhost:6379"),
     SESSION_TTL_SECONDS: Joi.number().default(86400),
     SESSION_COOKIE_SECURE: Joi.boolean().default(false),
+
+    DB_SSL: Joi.boolean().default(false),
 });

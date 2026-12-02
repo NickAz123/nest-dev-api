@@ -1,5 +1,5 @@
 {
-    "name": "gearr-api",
+    "name": "nest-dev-api",
     "version": "2.1.0",
     "description": "API for the GEARR Application",
     "author": "",
@@ -23,7 +23,10 @@
         "db:up": "docker compose up -d db redis",
         "db:down": "docker compose stop db redis",
         "db:reset": "docker compose down -v && docker compose up -d db redis",
-        "psql": "docker compose exec db psql -U devnodeadmin -d devnodedb"
+        "psql": "docker compose exec db psql -U devnodeadmin -d devnodedb",
+        "lint:ci": "eslint src",
+        "test:ci": "jest --ci --passWithNoTests --coverage",
+        "typecheck": "tsc --noEmit"
     },
     "dependencies": {
         "@nestjs/common": "^11.0.0",

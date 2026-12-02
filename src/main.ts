@@ -8,14 +8,16 @@ import type { RedisClientType } from "redis";
 import { AppModule } from "./app.module";
 import { SESSION_COOKIE_NAME } from "./auth/session.constants";
 import { REDIS_CLIENT } from "./redis/redis.constants";
+import { NestExpressApplication } from "@nestjs/platform-express";
 
 async function bootstrap(): Promise<void> {
-    const app = await NestFactory.create(AppModule);
+    const app = await NestFactory.create<NestExpressApplication>(AppModule);
     const config = app.get(ConfigService);
     const logger = new Logger("Bootstrap");
 
     app.enableShutdownHooks();
 
+    app.set("trust proxy", 1);
     // Session storage, backed by the connected Redis client from RedisModule.
     const redisClient = app.get<RedisClientType>(REDIS_CLIENT);
     const ttlSeconds = config.getOrThrow<number>("SESSION_TTL_SECONDS");
@@ -24,7 +26,7 @@ async function bootstrap(): Promise<void> {
         session({
             store: new RedisStore({
                 client: redisClient,
-                prefix: "gearr:session:",
+                prefix: "nestapi:session:",
                 ttl: ttlSeconds,
             }),
             name: SESSION_COOKIE_NAME,

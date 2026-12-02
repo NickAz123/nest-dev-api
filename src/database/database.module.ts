@@ -29,6 +29,9 @@ import { PG_POOL } from "./database.constants";
                     database: config.getOrThrow<string>("DB_NAME"),
                     user: config.getOrThrow<string>("DB_USER"),
                     password: config.getOrThrow<string>("DB_PASSWORD"),
+                    ssl: config.get<boolean>("DB_SSL")
+                        ? { rejectUnauthorized: true }
+                        : false,
                 }),
         },
     ],
