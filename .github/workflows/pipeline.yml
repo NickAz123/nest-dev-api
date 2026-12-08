@@ -13,7 +13,7 @@ permissions:
 
 jobs:
     ci:
-        name: Compile and Test
+        name: ci
         runs-on: ubuntu-latest
         steps:
             - name: Code Checkout
