@@ -36,3 +36,6 @@ coverage/
 *.tfstate
 *.tfstate.*
 *.tfvars
+tfplan
+*.tfplan
+plan.txt

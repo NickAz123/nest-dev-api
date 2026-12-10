@@ -4,7 +4,7 @@
 
 variable "location" {
   type    = string
-  default = "eastus"
+  default = "westus3"
 }
 
 variable "prefix" {

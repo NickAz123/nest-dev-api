@@ -5,7 +5,7 @@ resource "azurerm_consumption_budget_resource_group" "main" {
   time_grain        = "Monthly"
 
   time_period {
-    start_date = "2026-12-01T00:00:00Z"   # must be the 1st of a month
+    start_date = "2026-12-01T00:00:00Z" # must be the 1st of a month
   }
 
   notification {
