@@ -41,3 +41,17 @@ resource "azurerm_postgresql_flexible_server_database" "app" {
 }
 
 # Lets Azure Hosted Services (the container app) reach the database
+resource "azurerm_postgresql_flexible_server_firewall_rule" "azure_services" {
+    name = "AllowAzureServices"
+    server_id = "azurerm_postgresql_flexible_server.main.id"
+    start_ip_address = "0.0.0.0"
+    end_ip_address = "0.0.0.0"
+}
+
+# Lets YOU run psql from your machine (a single /32 address)
+resource "azurerm_postgresql_flexible_server_firewall_rule" "my_ip" {
+    name = "AllowMyIP"
+    server_id = "azurerm_postgresql_flexible_server.main.id
+    start_ip_address = cidrhost(var.allowed_ip_cidr, 0)
+    end_ip_address = cidrhost(var.allowed_ip_cidr, 0)
+}

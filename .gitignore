@@ -30,3 +30,9 @@ yarn-error.log*
 Thumbs.db
 # Test coverage
 coverage/
+
+# Terra
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
