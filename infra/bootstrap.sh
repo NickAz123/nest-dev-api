@@ -1,5 +1,6 @@
 az login --tenant <your-tenant-id>
 az account show --query '{name:name, sub:id, tenant:tenantId}' -o table
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
 export LOCATION=eastus                      # pick one region and use it everywhere
 export SUB_ID=$(az account show --query id -o tsv)
 export TENANT_ID=$(az account show --query tenantId -o tsv)
@@ -142,6 +143,7 @@ if [ "$SKIP_GITHUB" != "1" ]; then
   echo "Paste the email address for budget alerts:"
   gh secret set BUDGET_EMAIL    -R "$GH_REPO"
 fi
+
 
 # ── 5. Summary ───────────────────────────────────────────────────────────────
 cat <<EOF
