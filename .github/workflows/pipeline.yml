@@ -9,9 +9,17 @@ on:
     workflow_dispatch:
 
 permissions:
-    contents: read
+  contents: read
+    
+env:
+  IMAGE_NAME: ghcr.io/nickaz123/nest-dev-api
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID}}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID}}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID}}
 
 jobs:
+# CI stage performs a clean install of the source code to ensure it compiles
     ci:
         name: ci
         runs-on: ubuntu-latest
@@ -44,4 +52,141 @@ jobs:
               uses: actions/upload-artifact@v6
               with:
                 name: coverage
-                path: coverage/ 
+                path: coverage/
+
+    # Connects to Azure and runs the terraform plan and validate against the azure terraform service. Writes the plan to the PR.
+    terraform-plan:
+      name: terraform-plan
+      if: github.event_name == 'pull_request'
+      needs: ci
+      runs-on: ubuntu-latest
+      permissions:
+        id-token: write          # needed to request the OIDC token
+        contents: read
+        pull-requests: write     # needed to post the comment
+      defaults:
+        run:
+          working-directory: infra
+      env:
+        TF_VAR_image_tag: ${{ github.sha }}
+        TF_VAR_ghcr_username: ${{ vars.GHCR_USERNAME }}
+        TF_VAR_ghcr_pull_token: ${{ secrets.GHCR_PULL_TOKEN }}
+        TF_VAR_allowed_ip_cidr: ${{ secrets.ALLOWED_IP_CIDR }}
+        TF_VAR_budget_email: ${{ secrets.BUDGET_EMAIL }}
+      steps:
+        - uses: actions/checkout@v6
+
+        - uses: azure/login@v2
+          with:
+            client-id: ${{ secrets.AZURE_CLIENT_ID }}
+            tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+            subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+        - uses: hashicorp/setup-terraform@v3
+
+        - run: terraform init
+        - run: terraform fmt -check
+        - run: terraform validate
+
+        - name: Plan
+          id: plan
+          run: terraform plan -no-color -input=false 2>&1 | tee plan.txt
+
+        - name: Comment plan on the PR
+          uses: actions/github-script@v7
+          with:
+            script: |
+              const fs = require('fs');
+              const plan = fs.readFileSync('infra/plan.txt', 'utf8').slice(-60000);
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: '### Terraform plan\n```\n' + plan + '\n```'
+              });
+    # Creates the production docker image and pushes it to GHCR tagged with the git SHA
+    image:
+      name: image
+      if: github.event_name == 'push' && github.ref == 'refs/heads/production'
+      needs: ci
+      runs-on: ubuntu-latest
+      permissions:
+        contents: read
+        packages: write
+      steps:
+        - uses: actions/checkout@v6
+
+        - uses: docker/setup-buildx-action@v3
+
+        - uses: docker/login-action@v3
+          with:
+            registry: ghcr.io
+            username: ${{ github.actor }}
+            password: ${{ secrets.GITHUB_TOKEN }}
+
+        - uses: docker/build-push-action@v6
+          with:
+            context: .
+            push: true
+            tags: |
+              ${{ env.IMAGE_NAME }}:${{ github.sha }}
+              ${{ env.IMAGE_NAME }}:latest
+            cache-from: type=gha
+            cache-to: type=gha,mode=max
+    #Runs terraform apply against the Azure Service, passing the image commit name for azure to pull
+    deploy:
+      name: deploy
+      needs: image
+      runs-on: ubuntu-latest
+      environment: production        # pauses here until you approve
+      concurrency:
+        group: deploy-prod
+        cancel-in-progress: false
+      permissions:
+        id-token: write
+        contents: read
+      defaults:
+        run:
+          working-directory: infra
+      env:
+        TF_VAR_image_tag: ${{ github.sha }}
+        TF_VAR_ghcr_username: ${{ vars.GHCR_USERNAME }}
+        TF_VAR_ghcr_pull_token: ${{ secrets.GHCR_PULL_TOKEN }}
+        TF_VAR_allowed_ip_cidr: ${{ secrets.ALLOWED_IP_CIDR }}
+        TF_VAR_budget_email: ${{ secrets.BUDGET_EMAIL }}
+      steps:
+        - uses: actions/checkout@v6
+      
+        - uses: azure/login@v2
+          with:
+            client-id: ${{ secrets.AZURE_CLIENT_ID }}
+            tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+            subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          
+        - uses: hashicorp/setup-terraform@v3
+          
+        - run: terraform init
+        - run: terraform apply -auto-approve -input=false
+          
+        - name: Wait for a healthy revision
+          working-directory: .
+          run: |
+            az config set extension.use_dynamic_install=yes_without_prompt
+            for i in $(seq 1 30); do
+              row=$(az containerapp revision list -n nestapi -g rg-nestapi-prod \
+                --query '[?properties.trafficWeight==`100`] | [0].properties.[provisioningState, healthState]' -o tsv)
+              echo "attempt $i: $row"
+              case "$row" in
+                *Provisioned*Unhealthy*) ;;                 # keep waiting
+                *Provisioned*) exit 0 ;;
+                *Failed*) echo "Revision failed"; exit 1 ;;
+              esac
+              sleep 10
+            done
+            echo "Revision never became healthy"; exit 1
+          
+        - name: Summary
+          run: |
+            echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
+            echo "App: $(terraform output -raw app_url)" >> "$GITHUB_STEP_SUMMARY"
+          
