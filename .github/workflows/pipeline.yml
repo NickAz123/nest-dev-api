@@ -90,6 +90,7 @@ jobs:
 
         - name: Plan
           id: plan
+          shell: bash
           run: terraform plan -no-color -input=false 2>&1 | tee plan.txt
 
         - name: Comment plan on the PR
