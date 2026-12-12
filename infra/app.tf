@@ -101,7 +101,7 @@ resource "azurerm_container_app" "api" {
       image  = "redis:7-alpine"
       cpu    = 0.25
       memory = "0.5Gi"
-      args   = ["--save", "", "--appendonly", "no"]
+      args   = ["--appendonly", "no"]
     }
   }
 
